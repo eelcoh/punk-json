@@ -1,0 +1,136 @@
+app [main!] { Platform: platform "cli", Json: "../src/main.roc" }
+
+import Json.Decode as D
+import Json.Encode as E
+import Json.Value as Value
+
+
+type alias Link =
+    { url : Str, created : Int }
+
+
+type Tree
+    = Leaf Int
+    | Branch (List Tree)
+
+
+main! : List Str => {}
+main! _ =
+    {}
+
+
+linkDecoder : D.Decoder Link
+linkDecoder =
+    D.map2 (fn url created = { url, created })
+        (D.field "url" D.string)
+        (D.field "created" D.int)
+
+
+curriedLinkDecoder : D.Decoder Link
+curriedLinkDecoder =
+    D.succeed (fn url = (fn created = { url, created }))
+        |> D.andMap (D.field "url" D.string)
+        |> D.andMap (D.field "created" D.int)
+
+
+treeDecoder : D.Decoder Tree
+treeDecoder =
+    D.oneOf
+        [ D.map (fn n = Leaf n) D.int
+        , D.map
+            (fn children = Branch children)
+            (D.list (D.lazy (fn _ = treeDecoder)))
+        ]
+
+
+expect Value.parse "{\"ok\":true,\"n\":42}"
+    |> Result.map (Value.encode 0)
+    == Ok "{\"ok\":true,\"n\":42}"
+
+
+expect D.decodeString D.string "\"hello\"" == Ok "hello"
+
+
+expect D.decodeString D.int "42" == Ok 42
+
+
+expect D.decodeString D.float "3.5" == Ok 3.5
+
+
+expect D.decodeString D.dec "12.50" == Ok 12.50
+
+
+expect D.decodeString D.bool "true" == Ok True
+
+
+expect D.decodeString (D.null "none") "null" == Ok "none"
+
+
+expect D.decodeString (D.list D.int) "[1,2,3]" == Ok [1, 2, 3]
+
+
+expect D.decodeString linkDecoder "{\"url\":\"https://example.org\",\"created\":7}"
+    == Ok { url = "https://example.org", created = 7 }
+
+
+expect D.decodeString curriedLinkDecoder "{\"url\":\"https://example.org\",\"created\":7}"
+    == Ok { url = "https://example.org", created = 7 }
+
+
+expect D.decodeString (D.at ["a", "b"] D.int) "{\"a\":{\"b\":9}}" == Ok 9
+
+
+expect D.decodeString (D.maybe (D.field "x" D.int)) "{}" == Ok Nothing
+
+
+expect D.decodeString (D.nullable D.int) "null" == Ok Nothing
+
+
+expect D.decodeString (D.oneOf [D.field "a" D.int, D.field "b" D.int]) "{\"b\":5}" == Ok 5
+
+
+expect D.decodeString
+    (D.field "kind" D.string
+        |> D.andThen
+            (fn kind =
+                if kind == "n" then
+                    D.field "v" D.int
+
+                else
+                    D.fail "unknown"
+            )
+    )
+    "{\"kind\":\"n\",\"v\":3}"
+    == Ok 3
+
+
+expect D.decodeString treeDecoder "[1,[2,3]]"
+    == Ok (Branch [Leaf 1, Branch [Leaf 2, Leaf 3]])
+
+
+expect case Value.parse "{\"x\":10}" of
+    Ok val ->
+        D.decodeValue (D.field "x" D.int) val == Ok 10
+
+    Err _ ->
+        False
+
+
+expect case D.decodeString D.int "\"oops\"" of
+    Ok _ ->
+        False
+
+    Err err ->
+        String.length (D.errorToString err) > 0
+
+
+expect E.object
+    [ ("s", E.string "hi")
+    , ("n", E.int 7)
+    , ("f", E.float 2.5)
+    , ("b", E.bool True)
+    , ("nil", E.null)
+    , ("xs", E.list E.int [1, 2])
+    ]
+    |> E.encode 0
+    == "{\"s\":\"hi\",\"n\":7,\"f\":2.5,\"b\":true,\"nil\":null,\"xs\":[1,2]}"

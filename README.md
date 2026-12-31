@@ -15,7 +15,7 @@ In `punk.toml`:
 
 ```toml
 [packages]
-Json = "https://github.com/eelcoh/punk-json/releases/download/v1.0.0/<hash>.tar.zst"
+Json = "https://github.com/eelcoh/punk-json/releases/download/v1.0.1/<hash>.tar.zst"
 ```
 
 Then import the modules in your package source:

@@ -1,5 +1,5 @@
 [package]
 name = "punk-json"
-version = "1.0.0"
+version = "1.0.1"
 source-dir = "src"
 exposes = ["Value", "Decode", "Encode"]
